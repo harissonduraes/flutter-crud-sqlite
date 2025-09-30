@@ -8,15 +8,35 @@ class SQLHelper {
       produto TEXT,
       cliente TEXT,
       quantidade INTEGER,
-      valor INTEGER,
-      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)
-    ''');
+      valor REAL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )'''
+    );
+
+    await database.execute('''CREATE TABLE encomendas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+      produto TEXT,
+      cliente TEXT,
+      quantidade INTEGER,
+      valor REAL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )'''
+    );
+
+    await database.execute('''CREATE TABLE compras (
+      id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+      produto TEXT,
+      quantidade INTEGER,
+      valor REAL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )'''
+    );
   }
 
   static Future<sql.Database> db() async {
     return sql.openDatabase(
       'vendas.db',
-      version: 2,
+      version: 4,
       onCreate: (sql.Database database, int version) async {
         await createTables(database);
       },
@@ -28,31 +48,102 @@ class SQLHelper {
     return db.query('vendas');
   }
 
+  static Future<List<Map<String, dynamic>>> getEncomendas() async {
+    final db = await SQLHelper.db();
+    return db.query('encomendas');
+  }
+
   static Future<List<Map<String, dynamic>>> getVenda(int id) async {
     final db = await SQLHelper.db();
     return db.query('vendas', where: 'id = ?', whereArgs: [id], limit: 1);
   }
 
-  static Future<int> createVenda(String produto, String cliente, int quantidade, int valor) async {
+  static Future<List<Map<String, dynamic>>> getEncomenda(int id) async {
+    final db = await SQLHelper.db();
+    return db.query('encomendas', where: 'id = ?', whereArgs: [id], limit: 1);
+  }
+
+  static Future<double> getValorTotalVendas () async {
+    final db = await SQLHelper.db();
+    final valorTotal = await db.rawQuery('SELECT SUM(valor) as valor FROM "vendas"');
+
+    if(valorTotal.single['valor'] == null){
+      return 0;
+    }
+    return double.parse(valorTotal.first['valor'].toString());
+  }
+
+  static Future<double> getValorTotalEncomendas () async {
+    final db = await SQLHelper.db();
+    final valorTotal = await db.rawQuery('SELECT SUM(valor) as valor FROM "encomendas"');
+
+    if(valorTotal.single['valor'] == null){
+      return 0;
+    }
+    return double.parse(valorTotal.first['valor'].toString());
+  }
+
+  static Future<int> getQuantidadeTotalVendas () async {
+    final db = await SQLHelper.db();
+    final quantidadeTotal = await db.rawQuery('SELECT SUM(quantidade) as quantidade FROM "vendas"');
+
+    if(quantidadeTotal.single['quantidade'] == null){
+      return 0;
+    }
+
+    return int.parse(quantidadeTotal.single['quantidade'].toString());
+  }
+
+  static Future<int> getQuantidadeTotalEncomendas () async {
+    final db = await SQLHelper.db();
+    final quantidadeTotal = await db.rawQuery('SELECT SUM(quantidade) as quantidade FROM "encomendas"');
+
+    if(quantidadeTotal.single['quantidade'] == null){
+      return 0;
+    }
+
+    return int.parse(quantidadeTotal.single['quantidade'].toString());
+  }
+
+  static Future<int> createVenda(String produto, String cliente, int quantidade, double valor) async {
     final db = await SQLHelper.db();
 
     final data = {
       'produto': produto,
       'cliente': cliente,
       'quantidade': quantidade,
-      'valor': valor,
+      'valor': valor
     };
 
     final id = await db.insert(
       'vendas',
       data,
-      conflictAlgorithm: sql.ConflictAlgorithm.replace,
+      conflictAlgorithm: sql.ConflictAlgorithm.replace
     );
 
     return id;
   }
 
-  static Future<int> updateVenda(int id, String produto, String cliente, int quantidade, int valor) async {
+  static Future<int> createEncomenda(String produto, String cliente, int quantidade, double valor) async {
+    final db = await SQLHelper.db();
+
+    final data = {
+      'produto': produto,
+      'cliente': cliente,
+      'quantidade': quantidade,
+      'valor': valor
+    };
+
+    final id = await db.insert(
+      'encomendas',
+      data,
+      conflictAlgorithm: sql.ConflictAlgorithm.replace
+    );
+
+    return id;
+  }
+
+  static Future<int> updateVenda(int id, String produto, String cliente, int quantidade, double valor) async {
     final db = await SQLHelper.db();
 
     final data = {
@@ -68,26 +159,20 @@ class SQLHelper {
     return result;
   }
 
-  static Future<int> getValorTotal () async {
+  static Future<int> updateEncomenda(int id, String produto, String cliente, int quantidade, double valor) async {
     final db = await SQLHelper.db();
-    final valorTotal = await db.rawQuery('SELECT SUM(valor) as valor FROM "vendas"');
 
-    if(valorTotal.single['valor'] == null){
-      return 0;
-    }
+    final data = {
+      'produto': produto,
+      'cliente': cliente,
+      'quantidade': quantidade,
+      'valor': valor,
+      'createdAt': DateTime.now().toString()
+    };
 
-    return int.parse(valorTotal.first['valor'].toString());
-  }
+    final result = await db.update('encomendas', data, where: 'id = ?', whereArgs: [id]);
 
-  static Future<int> getQuantidadeTotal () async {
-    final db = await SQLHelper.db();
-    final quantidadeTotal = await db.rawQuery('SELECT SUM(quantidade) as quantidade FROM "vendas"');
-
-    if(quantidadeTotal.single['quantidade'] == null){
-      return 0;
-    }
-
-    return int.parse(quantidadeTotal.single['quantidade'].toString());
+    return result;
   }
 
   static Future<void> deleteVenda(int id) async {
@@ -96,6 +181,15 @@ class SQLHelper {
       await db.delete('vendas', where: 'id = ?', whereArgs: [id]);
     } catch(err) {
       debugPrint("Erro: $err");
+    }
+  }
+
+  static Future<void> deleteEncomenda(int id) async {
+    final db = await SQLHelper.db();
+    try {
+      await db.delete('encomendas', where: 'id = ?', whereArgs: [id]);
+    }catch (err) {
+      debugPrint("Error: $err");
     }
   }
 }
