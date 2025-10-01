@@ -33,6 +33,7 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   List<Map<String, dynamic>> _vendas = [];
   List<Map<String, dynamic>> _encomendas = [];
+  List<Map<String, dynamic>> _compras = [];
   final TextEditingController _produtoEditingController = TextEditingController();
   final TextEditingController _clienteEditingController = TextEditingController();
   final TextEditingController _quantidadeEditingController = TextEditingController();
@@ -41,6 +42,8 @@ class _MyHomePageState extends State<MyHomePage> {
   int quantidadeTotalVendas = 0;
   double valorTotalEncomendas = 0;
   int quantidadeTotalEncomendas = 0;
+  double valorTotalCompras = 0;
+  int quantidadeTotalCompras = 0;
 
   @override
   void initState() {
@@ -49,6 +52,8 @@ class _MyHomePageState extends State<MyHomePage> {
     _atualizaTotaisVendas();
     _refreshEncomendas();
     _atualizaTotaisEncomendas();
+    _refreshCompras();
+    _atualizaTotaisCompras();
   }
 
   void _refreshVendas() async {
@@ -62,6 +67,13 @@ class _MyHomePageState extends State<MyHomePage> {
     final data = await SQLHelper.getEncomendas();
     setState(() {
       _encomendas = data;
+    });
+  }
+
+  void _refreshCompras() async {
+    final data = await SQLHelper.getCompras();
+    setState(() {
+      _compras = data;
     });
   }
 
@@ -86,6 +98,17 @@ class _MyHomePageState extends State<MyHomePage> {
     );
     _refreshEncomendas();
     _atualizaTotaisEncomendas();
+    _resetForm();
+  }
+
+  Future<void> _addCompra() async {
+    await SQLHelper.createCompra(
+        _produtoEditingController.text,
+        int.parse(_quantidadeEditingController.text),
+        double.parse(_valorEditingController.text)
+    );
+    _refreshCompras();
+    _atualizaTotaisCompras();
     _resetForm();
   }
 
@@ -115,6 +138,18 @@ class _MyHomePageState extends State<MyHomePage> {
     _resetForm();
   }
 
+  Future<void> _updateCompra(int id) async {
+    await SQLHelper.updateCompra(
+        id,
+        _produtoEditingController.text,
+        int.parse(_quantidadeEditingController.text),
+        double.parse(_valorEditingController.text)
+    );
+    _refreshCompras();
+    _atualizaTotaisCompras();
+    _resetForm();
+  }
+
   Future<void> _deleteVenda(int id) async {
     await SQLHelper.deleteVenda(id);
     _refreshVendas();
@@ -127,6 +162,12 @@ class _MyHomePageState extends State<MyHomePage> {
     _refreshEncomendas();
     _atualizaTotaisEncomendas();
     _resetForm();
+  }
+
+  Future<void> _deleteCompra(int id) async {
+    await SQLHelper.deleteCompra(id);
+    _refreshCompras();
+    _atualizaTotaisCompras();
   }
 
   void _atualizaTotaisVendas() async {
@@ -149,12 +190,22 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
+  void _atualizaTotaisCompras() async {
+    var sumValor = await SQLHelper.getValorTotalCompras();
+    var sumQuantidade = await SQLHelper.getQuantidadeTotalCompras();
+
+    setState(() {
+      valorTotalCompras = sumValor;
+      quantidadeTotalCompras = sumQuantidade;
+    });
+  }
+
   void _resetForm() {
     setState(() {
-      _produtoEditingController.text = "";
-      _clienteEditingController.text = "";
-      _quantidadeEditingController.text = "";
-      _valorEditingController.text = "";
+      _produtoEditingController.clear();
+      _clienteEditingController.clear();
+      _quantidadeEditingController.clear();
+      _valorEditingController.clear();
     });
   }
 
@@ -257,7 +308,7 @@ class _MyHomePageState extends State<MyHomePage> {
           top: 30,
           left: 15,
           right: 15,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 50,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 50
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -309,7 +360,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   },
                   child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text(id == null ? "Adicionar encomenda" : "Editar encomenda"),
+                    child: Text(id == null ? "Adicionar encomenda" : "Editar encomenda")
                   ),
                 ),
               ),
@@ -317,6 +368,75 @@ class _MyHomePageState extends State<MyHomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showFormCompras(int? id) async {
+    if(id != null) {
+      final compra = _compras.firstWhere((w) => w['id'] == id);
+      _produtoEditingController.text = compra['produto'];
+      _quantidadeEditingController.text = compra['quantidade'].toString();
+      _valorEditingController.text = compra['valor'].toString();
+    }
+    
+    showModalBottomSheet(
+      elevation: 5,
+        isScrollControlled: true,
+        context: context, 
+        builder:  (_) => Container(
+          padding: EdgeInsets.only(
+            top: 30,
+            left: 15,
+            right: 15,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 50
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _produtoEditingController, 
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    hintText: "Produto"
+                  ),
+                ),
+                SizedBox(height: 10),
+                TextField(
+                  controller: _quantidadeEditingController,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(),
+                      hintText: "Quantidade"
+                    ),
+                ),
+                SizedBox(height: 10),
+                TextField(
+                  controller: _valorEditingController,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(),
+                      hintText: "Valor"
+                    ),
+                ),
+                SizedBox(height: 10),
+                Center(
+                  child: ElevatedButton(
+                      onPressed: () async {
+                        if(id == null){
+                          await _addCompra();
+                        }
+                        else {
+                          await _updateCompra(id);
+                        }
+                      }, 
+                      child: Padding(
+                          padding: EdgeInsets.all(18),
+                          child: Text(id == null ? "Adicionar compra" : "Editar compra"),
+                      )),
+                )
+              ],
+            ),
+          ),
+        )
     );
   }
 
@@ -354,17 +474,11 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     IconButton(
                       icon: Icon(Icons.edit),
-                      onPressed: () {
-                        // indexEdit = index;
-                        // _insereDadosForm(indexEdit);
-                        _showFormVendas(_vendas[index]['id']);
-                      },
+                      onPressed: () => _showFormVendas(_vendas[index]['id']),
                     ),
                     IconButton(
                       icon: Icon(Icons.delete),
-                      onPressed: () {
-                        _deleteVenda(_vendas[index]['id']);
-                      },
+                      onPressed: () => _deleteVenda(_vendas[index]['id']),
                     ),
                   ],
                 ),
@@ -415,17 +529,11 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     IconButton(
                       icon: Icon(Icons.edit),
-                      onPressed: () {
-                        // indexEdit = index;
-                        // _insereDadosForm(indexEdit);
-                        _showFormEncomendas(_encomendas[index]['id']);
-                      },
+                      onPressed: () => _showFormEncomendas(_encomendas[index]['id']),
                     ),
                     IconButton(
                       icon: Icon(Icons.delete),
-                      onPressed: () {
-                        _deleteEncomenda(_encomendas[index]['id']);
-                      },
+                      onPressed: () => _deleteEncomenda(_encomendas[index]['id']),
                     ),
                   ],
                 ),
@@ -441,11 +549,65 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
+  Widget stackCompras() {
+    return Column(
+      children: [
+        Card(
+          child: SizedBox(
+            width: double.infinity,
+            height: 100,
+            child: Center(
+              child: Text(
+                "Valor total: $valorTotalCompras\nQuantidade total: $quantidadeTotalCompras"
+              ),
+            ),
+          ),
+        ),
+        SizedBox(height: 8),
+        Expanded(
+            child: ListView.builder(
+              physics: BouncingScrollPhysics(),
+                itemCount: _compras.length,
+                itemBuilder: (context, index) => Card(
+                  color: Colors.lightGreen,
+                  margin: EdgeInsets.all(10),
+                  child: ListTile(
+                    title: Text(
+                      "${_compras[index]['produto']}"
+                    ),
+                    subtitle: Text(
+                      "Valor: R\$ ${_compras[index]['valor']} - Quantidade: ${_compras[index]['quantidade']}"
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                            onPressed: () => _showFormCompras(_compras[index]['id']),
+                            icon: Icon(Icons.edit)
+                        ),
+                        IconButton(
+                            onPressed: () => _deleteCompra(_compras[index]['id']),
+                            icon: Icon(Icons.delete)
+                        )
+                      ],
+                    ),
+                  ),
+                )
+            )
+        ),
+        FloatingActionButton(
+            child: Icon(Icons.add),
+            onPressed: () => _showFormCompras(null)
+        )
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       home: DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: Theme.of(context).colorScheme.inversePrimary,
@@ -453,19 +615,17 @@ class _MyHomePageState extends State<MyHomePage> {
             bottom: const TabBar(
                 tabs: [
                   Tab(icon: Icon(Icons.wallet)),
-                  Tab(icon: Icon(Icons.delivery_dining))
+                  Tab(icon: Icon(Icons.delivery_dining)),
+                  Tab(icon: Icon(Icons.shopping_cart))
             ]),
           ),
           body: TabBarView(
               children: [
                 stackVendas(),
-                stackEncomendas()
+                stackEncomendas(),
+                stackCompras()
               ]
           ),
-          // floatingActionButton: FloatingActionButton(
-          //   child: const Icon(Icons.add),
-          //   onPressed: () => _showFormVendas(null),
-          // ),
         ),
       ),
     );
